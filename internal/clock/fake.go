@@ -96,14 +96,7 @@ func (c *FakeClock) Advance(d time.Duration) {
 	}
 	c.mu.Lock()
 	target := c.now.Add(d)
-	stale := c.now
-	listeners := append([]func(time.Time){}, c.listeners...)
-	c.mu.Unlock()
-	for _, l := range listeners {
-		l(stale)
-	}
 
-	c.mu.Lock()
 	for {
 		idx := -1
 		var earliest time.Time
@@ -119,6 +112,8 @@ func (c *FakeClock) Advance(d time.Duration) {
 		if idx == -1 || earliest.After(target) {
 			break
 		}
+		// Move the visible clock to the firing instant so Now() is correct
+		// while callbacks execute.
 		c.now = c.timers[idx].fireAt
 		t := c.timers[idx]
 		t.cancelled = true
@@ -131,7 +126,12 @@ func (c *FakeClock) Advance(d time.Duration) {
 		c.mu.Lock()
 	}
 	c.now = target
+
+	listeners := append([]func(time.Time){}, c.listeners...)
 	c.mu.Unlock()
+	for _, l := range listeners {
+		l(target)
+	}
 }
 
 // OnAdvance implements AdvancingClock by registering a listener invoked with

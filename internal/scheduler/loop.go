@@ -22,12 +22,13 @@ func (s *Scheduler) Start(ctx context.Context) {
 	s.mu.Unlock()
 
 	// Align the wheel to the clock so delays are relative to "now".
+	s.wheel.SetNow(s.clock.Now())
+
 	if adv, ok := s.clock.(clock.AdvancingClock); ok {
-		adv.OnAdvance(func(now time.Time) { s.tick(s.clock.Now()) })
-		s.wheel.SetNow(s.clock.Now())
+		// Externally driven: every Advance of the fake clock ticks the wheel.
+		adv.OnAdvance(func(now time.Time) { s.tick(now) })
 		return
 	}
-	s.wheel.SetNow(s.clock.Now())
 	go s.loop(s.baseCtx)
 }
 
